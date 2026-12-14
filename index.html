@@ -4,166 +4,172 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>若松（会津若松）過去気象・天気図アーカイブ（1980年〜）</title>
-  
-  <!-- PyScript -->
   <link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css" />
   <script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
-  
-  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
   <style>
-    body {
-      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-      background-color: #f4f7f9;
-      color: #333;
-      max-width: 920px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-    h1 {
-      font-size: 1.45rem;
-      color: #1a365d;
-      border-bottom: 3px solid #2b6cb0;
-      padding-bottom: 8px;
-      margin-bottom: 6px;
-    }
-    .station-badge {
-      display: inline-block;
-      font-size: 0.85rem;
-      color: #2c5282;
-      background: #ebf8ff;
-      padding: 4px 10px;
-      border-radius: 4px;
-      margin-bottom: 18px;
-      font-weight: bold;
-    }
-    .control-panel {
-      background: #fff;
-      padding: 20px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 15px;
-      align-items: flex-end;
-      margin-bottom: 20px;
-    }
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    label {
-      font-size: 0.85rem;
-      font-weight: bold;
-      color: #4a5568;
-    }
-    input, button {
-      padding: 10px 14px;
-      font-size: 1rem;
-      border: 1px solid #cbd5e0;
-      border-radius: 6px;
-    }
-    button {
-      background-color: #2b6cb0;
-      color: white;
-      border: none;
-      font-weight: bold;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    button:hover {
-      background-color: #2c5282;
-    }
-    .card {
-      background: #fff;
-      padding: 20px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-      margin-bottom: 20px;
-    }
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 12px;
-      margin-top: 10px;
-    }
-    .metric-box {
-      background: #f7fafc;
-      border: 1px solid #e2e8f0;
-      padding: 14px 10px;
-      border-radius: 6px;
-      text-align: center;
-    }
-    .metric-title {
-      font-size: 0.8rem;
-      color: #4a5568;
-    }
-    .metric-value {
-      font-size: 1.35rem;
-      font-weight: bold;
-      color: #1a365d;
-      margin-top: 4px;
-    }
-    .sat-container {
-      margin-top: 12px;
-      text-align: center;
-      background: #1a202c;
-      padding: 12px;
-      border-radius: 6px;
-      color: #edf2f7;
-    }
-    .sat-container img {
-      max-width: 100%;
-      height: auto;
-      border-radius: 4px;
-      display: block;
-      margin: 0 auto;
-    }
-    .link-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .archive-link {
-      display: inline-block;
-      padding: 12px 16px;
-      background: #edf2f7;
-      color: #2b6cb0;
-      text-decoration: none;
-      border-radius: 6px;
-      font-weight: bold;
-      border-left: 4px solid #2b6cb0;
-    }
-    .archive-link.jma {
-      background: #ebf8ff;
-      border-left-color: #319795;
-      color: #234e52;
-    }
-    .archive-link:hover {
-      filter: brightness(0.96);
-    }
-    .note {
-      font-size: 0.8rem;
-      color: #718096;
-      margin-top: 10px;
-      line-height: 1.5;
-    }
-    #loading {
-      color: #2b6cb0;
-      font-weight: bold;
-      display: none;
-    }
-    footer {
-      font-size: 0.8rem;
-      color: #718096;
-      text-align: center;
-      margin-top: 30px;
-    }
+    body { font-family: sans-serif; background: #f4f7f9; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 1.4rem; color: #1a365d; border-bottom: 3px solid #2b6cb0; padding-bottom: 8px; margin-bottom: 8px; }
+    .badge { display: inline-block; font-size: 0.85rem; color: #2c5282; background: #ebf8ff; padding: 4px 10px; border-radius: 4px; margin-bottom: 16px; font-weight: bold; }
+    .panel, .card { background: #fff; padding: 18px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 18px; }
+    .panel { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+    .group { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 0.85rem; font-weight: bold; color: #4a5568; }
+    input, button { padding: 10px 14px; font-size: 1rem; border: 1px solid #cbd5e0; border-radius: 6px; }
+    button { background: #2b6cb0; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #a0aec0; cursor: wait; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+    .box { background: #f7fafc; border: 1px solid #e2e8f0; padding: 12px 8px; border-radius: 6px; text-align: center; }
+    .box-title { font-size: 0.8rem; color: #4a5568; }
+    .box-val { font-size: 1.3rem; font-weight: bold; color: #1a365d; margin-top: 4px; }
+    .sat-box { background: #1a202c; padding: 12px; border-radius: 6px; text-align: center; color: #edf2f7; }
+    .sat-box img { max-width: 100%; height: auto; border-radius: 4px; }
+    .links { display: flex; flex-direction: column; gap: 10px; }
+    .link-btn { display: block; padding: 12px 14px; background: #edf2f7; color: #2b6cb0; text-decoration: none; border-radius: 6px; font-weight: bold; border-left: 4px solid #2b6cb0; }
+    .link-btn.jma { background: #ebf8ff; border-left-color: #319795; color: #234e52; }
+    .note { font-size: 0.8rem; color: #718096; margin-top: 8px; line-height: 1.5; }
   </style>
 </head>
 <body>
-
   <h1>若松（会津若松）過去気象データ・天気図ビューア</h1>
-  <div class="station-badge">対象地点：若松（福島県会津若松市 / 観測所番号: 47570 / 北緯37.49° 東経139.91°）
+  <div class="badge">対象地点：若松（福島県会津若松市 / 観測所番号: 47570 / 北緯37.49° 東経139.91°）</div>
+
+  <div class="panel">
+    <div class="group">
+      <label for="date-input">年月日を選択（1980-01-01〜）</label>
+      <input type="date" id="date-input" value="2023-08-15" min="1980-01-01" />
+    </div>
+    <button id="fetch-btn" disabled>Python環境を起動中...</button>
+    <span id="loading" style="color:#2b6cb0; font-weight:bold; display:none;">データ取得中...</span>
+  </div>
+
+  <div class="card" id="result-area" style="display:none;">
+    <h2 id="result-title" style="font-size:1.15rem; margin-top:0;">若松の気象データ</h2>
+    <div class="grid" id="summary-grid"></div>
+    <div style="margin-top:20px;"><canvas id="weatherChart" height="110"></canvas></div>
+    <p class="note">※ 数値・グラフはERA5再解析データ（Open-Meteo）です。観測所の公式実測値は下の気象庁リンクから確認できます。</p>
+  </div>
+
+  <div class="card" id="satellite-area" style="display:none;">
+    <h2 id="sat-title" style="font-size:1.15rem; margin-top:0;">日本列島・東北周辺の衛星写真（雲画像）</h2>
+    <div id="sat-content"></div>
+  </div>
+
+  <div class="card" id="archive-area" style="display:none;">
+    <h2 style="font-size:1.15rem; margin-top:0;">若松のアメダス実測値・天気図アーカイブ</h2>
+    <div class="links" id="archive-links"></div>
+  </div>
+
+  <script type="py">
+    import json
+    from datetime import datetime
+    from pyscript import document, window, when
+    from pyodide.http import pyfetch
+
+    WAKAMATSU = {"name": "若松（福島県会津若松市）", "lat": 37.4883, "lon": 139.9100, "prec_no": "36", "block_no": "47570"}
+    chart_instance = None
+
+    # Python読み込み完了後にボタンを有効化
+    btn = document.querySelector("#fetch-btn")
+    btn.disabled = False
+    btn.innerText = "若松のデータを取得する"
+
+    @when("click", "#fetch-btn")
+    async def fetch_data(event):
+        date_str = document.querySelector("#date-input").value
+        if not date_str:
+            window.alert("年月日を選択してください。")
+            return
+
+        loading = document.querySelector("#loading")
+        loading.style.display = "inline"
+        try:
+            url = (
+                f"https://archive-api.open-meteo.com/v1/archive?"
+                f"latitude={WAKAMATSU['lat']}&longitude={WAKAMATSU['lon']}"
+                f"&start_date={date_str}&end_date={date_str}"
+                f"&hourly=temperature_2m,precipitation"
+                f"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunshine_duration,wind_speed_10m_max"
+                f"&wind_speed_unit=ms&timezone=Asia%2FTokyo"
+            )
+            res = await pyfetch(url)
+            if not res.ok:
+                window.alert("取得に失敗しました。直近数日以内の日付は未確定のため取得できない場合があります。")
+                return
+            data = await res.json()
+            render_summary(date_str, data)
+            render_chart(data)
+            render_satellite(date_str)
+            render_links(date_str)
+        except Exception as e:
+            window.alert(f"エラー: {e}")
+        finally:
+            loading.style.display = "none"
+
+    def render_summary(date_str, data):
+        d = data.get("daily", {})
+        t_max = d.get("temperature_2m_max", ["-"])[0]
+        t_min = d.get("temperature_2m_min", ["-"])[0]
+        precip = d.get("precipitation_sum", ["-"])[0]
+        snow = d.get("snowfall_sum", [None])[0]
+        sun = d.get("sunshine_duration", [None])[0]
+        wind = d.get("wind_speed_10m_max", ["-"])[0]
+
+        snow_str = f"{round(snow, 1)}" if snow is not None else "-"
+        sun_str = f"{round(sun / 3600, 1)}" if sun is not None else "-"
+
+        document.querySelector("#result-title").innerText = f"{date_str} の {WAKAMATSU['name']} の気象データ"
+        items = [("最高気温", f"{t_max} ℃"), ("最低気温", f"{t_min} ℃"), ("日降水量", f"{precip} mm"),
+                 ("日降雪量", f"{snow_str} cm"), ("日照時間", f"{sun_str} 時間"), ("最大風速", f"{wind} m/s")]
+        document.querySelector("#summary-grid").innerHTML = "".join(
+            f'<div class="box"><div class="box-title">{k}</div><div class="box-val">{v}</div></div>' for k, v in items
+        )
+        document.querySelector("#result-area").style.display = "block"
+
+    def render_chart(data):
+        global chart_instance
+        h = data.get("hourly", {})
+        times = [t.split("T")[1] for t in h.get("time", [])]
+        ctx = document.querySelector("#weatherChart").getContext("2d")
+        if chart_instance is not None:
+            chart_instance.destroy()
+        cfg = {
+            "type": "bar",
+            "data": {
+                "labels": times,
+                "datasets": [
+                    {"type": "line", "label": "気温 (℃)", "data": h.get("temperature_2m", []), "borderColor": "#e53e3e", "yAxisID": "yT", "tension": 0.3},
+                    {"type": "bar", "label": "降水量 (mm)", "data": h.get("precipitation", []), "backgroundColor": "rgba(49,130,206,0.5)", "yAxisID": "yP"}
+                ]
+            },
+            "options": {"responsive": True, "scales": {"yT": {"position": "left"}, "yP": {"position": "right", "beginAtZero": True, "grid": {"drawOnChartArea": False}}}}
+        }
+        chart_instance = window.Chart.new(ctx, window.JSON.parse(json.dumps(cfg)))
+
+    def render_satellite(date_str):
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        document.querySelector("#sat-title").innerText = f"{date_str} の日本周辺の衛星写真（雲画像）"
+        box = document.querySelector("#sat-content")
+        if dt >= datetime(2000, 2, 24):
+            layer = "VIIRS_SNPP_CorrectedReflectance_TrueColor" if dt.year >= 2012 else "MODIS_Terra_CorrectedReflectance_TrueColor"
+            wms = f"https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS={layer},Coastlines_15m&STYLES=&FORMAT=image/jpeg&CRS=EPSG:4326&BBOX=30,130,45,148&WIDTH=800&HEIGHT=600&TIME={date_str}"
+            wv = f"https://worldview.earthdata.nasa.gov/?v=134,34,145,41&t={date_str}-T03%3A00%3A00Z"
+            box.innerHTML = f'<div class="sat-box"><img src="{wms}" alt="衛星写真" /><p style="font-size:0.8rem;margin:6px 0 0;">出典: NASA GIBS（{layer}）</p></div><p><a class="link-btn" href="{wv}" target="_blank" rel="noopener">🔍 NASA Worldview で会津周辺を拡大操作する</a></p>'
+        else:
+            box.innerHTML = '<p class="note" style="margin-top:0;">※ 2000年2月以前はNASA衛星運用前のため、下の「デジタル台風（ひまわり衛星アーカイブ）」から雲画像を参照できます。</p>'
+        document.querySelector("#satellite-area").style.display = "block"
+
+    def render_links(date_str):
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        y, m, d = dt.strftime("%Y"), dt.strftime("%m"), dt.strftime("%d")
+        p, b = WAKAMATSU["prec_no"], WAKAMATSU["block_no"]
+        html = f'<a class="link-btn jma" href="https://www.data.jma.go.jp/stats/etrn/view/hourly_s1.php?prec_no={p}&block_no={b}&year={y}&month={m}&day={d}&view=" target="_blank" rel="noopener">📊 気象庁公式（若松）：{y}年{m}月{d}日の「1時間ごとの実測値」</a>'
+        html += f'<a class="link-btn jma" href="https://www.data.jma.go.jp/stats/etrn/view/daily_s1.php?prec_no={p}&block_no={b}&year={y}&month={m}&day={d}&view=" target="_blank" rel="noopener">📅 気象庁公式（若松）：{y}年{m}月の「日ごとの実測値一覧（天気概況・最深積雪）」</a>'
+        if dt.year >= 2002:
+            html += f'<a class="link-btn" href="https://www.data.jma.go.jp/fcd/yoho/hibiten/index.html" target="_blank" rel="noopener">🗺️ 気象庁公式「日々の天気図」アーカイブ（{y}年{m}月のPDFを選択）</a>'
+        html += f'<a class="link-btn" href="https://agora.ex.nii.ac.jp/digital-typhoon/search_date.html.ja" target="_blank" rel="noopener">🌀 デジタル台風（NII）：日時指定検索（{y}年{m}月{d}日を入力して天気図・ひまわり画像検索）</a>'
+        document.querySelector("#archive-links").innerHTML = html
+        document.querySelector("#archive-area").style.display = "block"
+  </script>
+</body>
+</html>
