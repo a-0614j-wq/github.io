@@ -15,9 +15,9 @@
     .panel { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
     .group { display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 0.85rem; font-weight: bold; color: #4a5568; }
-    input, button { padding: 10px 14px; font-size: 1rem; border: 1px solid #cbd5e0; border-radius: 6px; }
-    button { background: #2b6cb0; color: #fff; border: none; font-weight: bold; cursor: pointer; }
-    button:disabled { background: #a0aec0; cursor: wait; }
+    input, select, button { padding: 10px 14px; font-size: 1rem; border: 1px solid #cbd5e0; border-radius: 6px; background: #fff; }
+    button.primary { background: #2b6cb0; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button.primary:disabled { background: #a0aec0; cursor: wait; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
     .box { background: #f7fafc; border: 1px solid #e2e8f0; padding: 12px 8px; border-radius: 6px; text-align: center; }
     .box-title { font-size: 0.8rem; color: #4a5568; }
@@ -25,8 +25,10 @@
     .sat-box { background: #1a202c; padding: 12px; border-radius: 6px; text-align: center; color: #edf2f7; }
     .sat-box img { max-width: 100%; height: auto; border-radius: 4px; }
     .links { display: flex; flex-direction: column; gap: 10px; }
-    .link-btn { display: block; padding: 12px 14px; background: #edf2f7; color: #2b6cb0; text-decoration: none; border-radius: 6px; font-weight: bold; border-left: 4px solid #2b6cb0; }
+    .link-btn { display: block; width: 100%; text-align: left; padding: 12px 14px; background: #edf2f7; color: #2b6cb0; text-decoration: none; border-radius: 6px; font-weight: bold; border: none; border-left: 4px solid #2b6cb0; cursor: pointer; font-size: 0.95rem; box-sizing: border-box; }
+    .link-btn.chart { background: #fffaf0; border-left-color: #dd6b20; color: #9c4221; }
     .link-btn.jma { background: #ebf8ff; border-left-color: #319795; color: #234e52; }
+    .link-btn:hover { filter: brightness(0.96); }
     .note { font-size: 0.8rem; color: #718096; margin-top: 8px; line-height: 1.5; }
   </style>
 </head>
@@ -37,12 +39,33 @@
   <div class="panel">
     <div class="group">
       <label for="date-input">年月日を選択（1980-01-01〜）</label>
-      <input type="date" id="date-input" value="2023-08-15" min="1980-01-01" />
+      <input type="date" id="date-input" value="1985-08-12" min="1980-01-01" />
     </div>
-    <button id="fetch-btn" disabled>Python環境を起動中...</button>
+    <div class="group">
+      <label for="hour-select">天気図の時刻（日本時間）</label>
+      <select id="hour-select">
+        <option value="03">03時</option>
+        <option value="06">06時</option>
+        <option value="09" selected>09時（朝）</option>
+        <option value="12">12時（昼）</option>
+        <option value="15">15時</option>
+        <option value="18">18時</option>
+        <option value="21">21時（夜）</option>
+        <option value="24">24時（翌日00時）</option>
+      </select>
+    </div>
+    <button id="fetch-btn" class="primary" disabled>Python環境を起動中...</button>
     <span id="loading" style="color:#2b6cb0; font-weight:bold; display:none;">データ取得中...</span>
   </div>
 
+  <!-- 1. 天気図アーカイブ -->
+  <div class="card" id="chart-archive-area" style="display:none;">
+    <h2 id="chart-archive-title" style="font-size:1.15rem; margin-top:0;">該当日の天気図</h2>
+    <div class="links" id="chart-links"></div>
+    <p class="note" id="chart-note"></p>
+  </div>
+
+  <!-- 2. 若松の気象データサマリー & グラフ -->
   <div class="card" id="result-area" style="display:none;">
     <h2 id="result-title" style="font-size:1.15rem; margin-top:0;">若松の気象データ</h2>
     <div class="grid" id="summary-grid"></div>
@@ -50,26 +73,27 @@
     <p class="note">※ 数値・グラフはERA5再解析データ（Open-Meteo）です。観測所の公式実測値は下の気象庁リンクから確認できます。</p>
   </div>
 
+  <!-- 3. 衛星写真（雲画像） -->
   <div class="card" id="satellite-area" style="display:none;">
-    <h2 id="sat-title" style="font-size:1.15rem; margin-top:0;">日本列島・東北周辺の衛星写真（雲画像）</h2>
+    <h2 id="sat-title" style="font-size:1.15rem; margin-top:0;">日本周辺の衛星写真（雲画像）</h2>
     <div id="sat-content"></div>
   </div>
 
-  <div class="card" id="archive-area" style="display:none;">
-    <h2 style="font-size:1.15rem; margin-top:0;">若松のアメダス実測値・天気図アーカイブ</h2>
-    <div class="links" id="archive-links"></div>
+  <!-- 4. 若松のアメダス公式実測値リンク -->
+  <div class="card" id="amedas-area" style="display:none;">
+    <h2 style="font-size:1.15rem; margin-top:0;">若松のアメダス公式実測値（気象庁）</h2>
+    <div class="links" id="amedas-links"></div>
   </div>
 
   <script type="py">
     import json
-    from datetime import datetime
+    from datetime import datetime, timedelta
     from pyscript import document, window, when
     from pyodide.http import pyfetch
 
     WAKAMATSU = {"name": "若松（福島県会津若松市）", "lat": 37.4883, "lon": 139.9100, "prec_no": "36", "block_no": "47570"}
     chart_instance = None
 
-    # Python読み込み完了後にボタンを有効化
     btn = document.querySelector("#fetch-btn")
     btn.disabled = False
     btn.innerText = "若松のデータを取得する"
@@ -77,6 +101,7 @@
     @when("click", "#fetch-btn")
     async def fetch_data(event):
         date_str = document.querySelector("#date-input").value
+        hour_str = document.querySelector("#hour-select").value
         if not date_str:
             window.alert("年月日を選択してください。")
             return
@@ -94,17 +119,65 @@
             )
             res = await pyfetch(url)
             if not res.ok:
-                window.alert("取得に失敗しました。直近数日以内の日付は未確定のため取得できない場合があります。")
+                window.alert("気象データの取得に失敗しました。直近数日以内の日付は未確定のため取得できない場合があります。")
                 return
             data = await res.json()
+            render_weather_chart_links(date_str, hour_str)
             render_summary(date_str, data)
             render_chart(data)
             render_satellite(date_str)
-            render_links(date_str)
+            render_amedas_links(date_str)
         except Exception as e:
             window.alert(f"エラー: {e}")
         finally:
             loading.style.display = "none"
+
+    @when("click", "#dt-copy-btn")
+    async def open_digital_typhoon(event):
+        date_str = document.querySelector("#date-input").value
+        if date_str:
+            try:
+                await window.navigator.clipboard.writeText(date_str)
+            except Exception:
+                pass
+        window.open("https://agora.ex.nii.ac.jp/digital-typhoon/search_date.html.ja", "_blank", "noopener")
+
+    def render_weather_chart_links(date_str, hour_str):
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        y, m, d = dt.strftime("%Y"), dt.strftime("%m"), dt.strftime("%d")
+        document.querySelector("#chart-archive-title").innerText = f"🗺️ {y}年{m}月{d}日 {hour_str}時 の天気図"
+
+        links_html = ""
+        note_text = ""
+
+        if dt.year >= 2018:
+            jst_dt = dt + timedelta(hours=int(hour_str))
+            utc_dt = jst_dt - timedelta(hours=9)
+            utc_ym = utc_dt.strftime("%Y%m")
+            utc_ymdh = utc_dt.strftime("%Y%m%d%H00")
+
+            asas_pdf = f"https://www.data.jma.go.jp/yoho/wxchart/archive/{utc_ym}/ASAS_COLOR_{utc_ymdh}.pdf"
+            spas_pdf = f"https://www.data.jma.go.jp/yoho/wxchart/archive/{utc_ym}/SPAS_COLOR_{utc_ymdh}.pdf"
+            jma_archive_top = "https://www.data.jma.go.jp/yoho/wxchart/archive/index.html"
+
+            links_html += f'<a class="link-btn chart" href="{asas_pdf}" target="_blank" rel="noopener">📄 気象庁：実況天気図PDFを直接開く（{y}年{m}月{d}日 {hour_str}時 / 確定版 ASAS）</a>'
+            links_html += f'<a class="link-btn chart" href="{spas_pdf}" target="_blank" rel="noopener">📄 気象庁：速報天気図PDFを直接開く（直近の日付・速報版 SPAS の場合）</a>'
+            links_html += f'<a class="link-btn" href="{jma_archive_top}" target="_blank" rel="noopener">🌐 気象庁「過去の天気図」公式選択画面を開く</a>'
+            note_text = "※ 2018年以降のデータのため、気象庁の該当時刻PDFへ直接リンクしています。"
+
+        elif dt.year >= 2002:
+            hibiten_url = "https://www.data.jma.go.jp/fcd/yoho/hibiten/index.html"
+            links_html += f'<a class="link-btn chart" href="{hibiten_url}" target="_blank" rel="noopener">📚 気象庁「日々の天気図」アーカイブを開く（{y}年{m}月のPDFを選択）</a>'
+            links_html += f'<button id="dt-copy-btn" class="link-btn" type="button">📋 「{date_str}」をコピーしてデジタル台風（NII）の検索ページを開く</button>'
+            note_text = f"※ {y}年は気象庁「日々の天気図（月別PDF）」またはデジタル台風から閲覧できます。デジタル台風は直リンク非対応のため、クリック時に日付を自動コピーします。"
+
+        else:
+            links_html += f'<button id="dt-copy-btn" class="link-btn chart" type="button">📋 「{date_str}」をコピーしてデジタル台風（NII）の検索ページを開く（天気図・ひまわり画像）</button>'
+            note_text = f"※ {y}年はデジタル台風（NII）のアーカイブから閲覧できます。仕様上、日付指定の直リンクができないため、ボタン押下で「{date_str}」を自動コピーして検索ページを開きます。"
+
+        document.querySelector("#chart-links").innerHTML = links_html
+        document.querySelector("#chart-note").innerText = note_text
+        document.querySelector("#chart-archive-area").style.display = "block"
 
     def render_summary(date_str, data):
         d = data.get("daily", {})
@@ -156,20 +229,9 @@
             wv = f"https://worldview.earthdata.nasa.gov/?v=134,34,145,41&t={date_str}-T03%3A00%3A00Z"
             box.innerHTML = f'<div class="sat-box"><img src="{wms}" alt="衛星写真" /><p style="font-size:0.8rem;margin:6px 0 0;">出典: NASA GIBS（{layer}）</p></div><p><a class="link-btn" href="{wv}" target="_blank" rel="noopener">🔍 NASA Worldview で会津周辺を拡大操作する</a></p>'
         else:
-            box.innerHTML = '<p class="note" style="margin-top:0;">※ 2000年2月以前はNASA衛星運用前のため、下の「デジタル台風（ひまわり衛星アーカイブ）」から雲画像を参照できます。</p>'
+            box.innerHTML = f'<p class="note" style="margin-top:0;">※ 2000年2月以前はNASA衛星運用前のため、上の「デジタル台風（NII）」ボタンから「{date_str}」のひまわり衛星画像を参照できます。</p>'
         document.querySelector("#satellite-area").style.display = "block"
 
-    def render_links(date_str):
+    def render_amedas_links(date_str):
         dt = datetime.strptime(date_str, "%Y-%m-%d")
-        y, m, d = dt.strftime("%Y"), dt.strftime("%m"), dt.strftime("%d")
-        p, b = WAKAMATSU["prec_no"], WAKAMATSU["block_no"]
-        html = f'<a class="link-btn jma" href="https://www.data.jma.go.jp/stats/etrn/view/hourly_s1.php?prec_no={p}&block_no={b}&year={y}&month={m}&day={d}&view=" target="_blank" rel="noopener">📊 気象庁公式（若松）：{y}年{m}月{d}日の「1時間ごとの実測値」</a>'
-        html += f'<a class="link-btn jma" href="https://www.data.jma.go.jp/stats/etrn/view/daily_s1.php?prec_no={p}&block_no={b}&year={y}&month={m}&day={d}&view=" target="_blank" rel="noopener">📅 気象庁公式（若松）：{y}年{m}月の「日ごとの実測値一覧（天気概況・最深積雪）」</a>'
-        if dt.year >= 2002:
-            html += f'<a class="link-btn" href="https://www.data.jma.go.jp/fcd/yoho/hibiten/index.html" target="_blank" rel="noopener">🗺️ 気象庁公式「日々の天気図」アーカイブ（{y}年{m}月のPDFを選択）</a>'
-        html += f'<a class="link-btn" href="https://agora.ex.nii.ac.jp/digital-typhoon/search_date.html.ja" target="_blank" rel="noopener">🌀 デジタル台風（NII）：日時指定検索（{y}年{m}月{d}日を入力して天気図・ひまわり画像検索）</a>'
-        document.querySelector("#archive-links").innerHTML = html
-        document.querySelector("#archive-area").style.display = "block"
-  </script>
-</body>
-</html>
+        y, m, d = dt.strftime("%Y"),
