@@ -106,6 +106,21 @@
       color: #1a365d;
       margin-top: 4px;
     }
+    .sat-container {
+      margin-top: 12px;
+      text-align: center;
+      background: #1a202c;
+      padding: 12px;
+      border-radius: 6px;
+      color: #edf2f7;
+    }
+    .sat-container img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      display: block;
+      margin: 0 auto;
+    }
     .link-list {
       display: flex;
       flex-direction: column;
@@ -133,6 +148,7 @@
       font-size: 0.8rem;
       color: #718096;
       margin-top: 10px;
+      line-height: 1.5;
     }
     #loading {
       color: #2b6cb0;
@@ -150,233 +166,4 @@
 <body>
 
   <h1>若松（会津若松）過去気象データ・天気図ビューア</h1>
-  <div class="station-badge">対象地点：若松（福島県会津若松市 / 観測所番号: 47570 / 北緯37.49° 東経139.91°）</div>
-
-  <div class="control-panel">
-    <div class="form-group">
-      <label for="date-input">年月日を選択（1980-01-01〜）</label>
-      <input type="date" id="date-input" value="1984-02-15" min="1980-01-01" />
-    </div>
-
-    <button id="fetch-btn">若松のデータを取得する</button>
-    <span id="loading">Pythonで若松の気象データを取得中...</span>
-  </div>
-
-  <!-- 気象データサマリー & グラフ -->
-  <div class="card" id="result-area" style="display:none;">
-    <h2 id="result-title" style="font-size: 1.15rem; margin-top: 0;">若松の気象データ</h2>
-    <div class="summary-grid" id="summary-grid"></div>
-    <div style="margin-top: 25px;">
-      <canvas id="weatherChart" height="110"></canvas>
-    </div>
-    <p class="note">※ グラフ・数値はERA5再解析データ（Open-Meteo）による推定値です。観測所の公式実測値は下の「気象庁公式」リンクから確認できます。</p>
-  </div>
-
-  <!-- 気象庁公式実測値・天気図・衛星写真リンク -->
-  <div class="card" id="archive-area" style="display:none;">
-    <h2 style="font-size: 1.15rem; margin-top: 0;">若松のアメダス実測値・天気図・衛星写真</h2>
-    <div class="link-list" id="archive-links"></div>
-    <p class="note" id="archive-note"></p>
-  </div>
-
-  <footer>
-    再解析データ: Open-Meteo.com (ERA5) / 公式観測値: 気象庁（若松: prec_no=36, block_no=47570） / 天気図・衛星画像: 国立情報学研究所(NII) デジタル台風, NASA Worldview
-  </footer>
-
-  <!-- Pythonコード（PyScript） -->
-  <script type="py">
-    import json
-    from datetime import datetime
-    from pyscript import document, window, when
-    from pyodide.http import pyfetch
-
-    # 若松（福島県会津若松市・特別地域気象観測所）の固定パラメータ
-    WAKAMATSU = {
-        "name": "若松（福島県会津若松市）",
-        "lat": 37.4883,
-        "lon": 139.9100,
-        "prec_no": "36",      # 福島県
-        "block_no": "47570",  # 若松
-    }
-
-    chart_instance = None
-
-    @when("click", "#fetch-btn")
-    async def fetch_wakamatsu_weather(event):
-        date_str = document.querySelector("#date-input").value
-        if not date_str:
-            window.alert("年月日を選択してください。")
-            return
-
-        loading_el = document.querySelector("#loading")
-        loading_el.style.display = "inline"
-
-        try:
-            url = (
-                f"https://archive-api.open-meteo.com/v1/archive?"
-                f"latitude={WAKAMATSU['lat']}&longitude={WAKAMATSU['lon']}"
-                f"&start_date={date_str}&end_date={date_str}"
-                f"&hourly=temperature_2m,precipitation,snowfall,surface_pressure"
-                f"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunshine_duration,wind_speed_10m_max"
-                f"&wind_speed_unit=ms"
-                f"&timezone=Asia%2FTokyo"
-            )
-
-            response = await pyfetch(url)
-            if not response.ok:
-                window.alert("データの取得に失敗しました。直近数日以内の日付は未確定のため取得できない場合があります。")
-                return
-
-            data = await response.json()
-            render_summary(date_str, data)
-            render_chart(data)
-            render_archive_links(date_str)
-
-        except Exception as e:
-            window.alert(f"エラーが発生しました: {e}")
-        finally:
-            loading_el.style.display = "none"
-
-    def render_summary(date_str, data):
-        daily = data.get("daily", {})
-        t_max = daily.get("temperature_2m_max", ["-"])[0]
-        t_min = daily.get("temperature_2m_min", ["-"])[0]
-        precip = daily.get("precipitation_sum", ["-"])[0]
-        snow = daily.get("snowfall_sum", [None])[0]
-        sun_sec = daily.get("sunshine_duration", [None])[0]
-        wind_max = daily.get("wind_speed_10m_max", ["-"])[0]
-
-        snow_disp = f"{round(snow, 1)}" if snow is not None else "-"
-        sun_disp = f"{round(sun_sec / 3600, 1)}" if sun_sec is not None else "-"
-
-        document.querySelector("#result-title").innerText = f"{date_str} の {WAKAMATSU['name']} の気象データ"
-
-        grid_html = f"""
-            <div class="metric-box">
-                <div class="metric-title">最高気温</div>
-                <div class="metric-value">{t_max} ℃</div>
-            </div>
-            <div class="metric-box">
-                <div class="metric-title">最低気温</div>
-                <div class="metric-value">{t_min} ℃</div>
-            </div>
-            <div class="metric-box">
-                <div class="metric-title">日降水量</div>
-                <div class="metric-value">{precip} mm</div>
-            </div>
-            <div class="metric-box">
-                <div class="metric-title">日降雪量</div>
-                <div class="metric-value">{snow_disp} cm</div>
-            </div>
-            <div class="metric-box">
-                <div class="metric-title">日照時間</div>
-                <div class="metric-value">{sun_disp} 時間</div>
-            </div>
-            <div class="metric-box">
-                <div class="metric-title">最大風速</div>
-                <div class="metric-value">{wind_max} m/s</div>
-            </div>
-        """
-        document.querySelector("#summary-grid").innerHTML = grid_html
-        document.querySelector("#result-area").style.display = "block"
-
-    def render_chart(data):
-        global chart_instance
-        hourly = data.get("hourly", {})
-        times = [t.split("T")[1] for t in hourly.get("time", [])]
-        temps = hourly.get("temperature_2m", [])
-        precips = hourly.get("precipitation", [])
-
-        ctx = document.querySelector("#weatherChart").getContext("2d")
-        if chart_instance is not None:
-            chart_instance.destroy()
-
-        config = {
-            "type": "bar",
-            "data": {
-                "labels": times,
-                "datasets": [
-                    {
-                        "type": "line",
-                        "label": "気温 (℃)",
-                        "data": temps,
-                        "borderColor": "#e53e3e",
-                        "backgroundColor": "rgba(229, 62, 62, 0.1)",
-                        "yAxisID": "yTemp",
-                        "tension": 0.3,
-                        "order": 1
-                    },
-                    {
-                        "type": "bar",
-                        "label": "降水量 (mm)",
-                        "data": precips,
-                        "backgroundColor": "rgba(49, 130, 206, 0.55)",
-                        "yAxisID": "yPrecip",
-                        "order": 2
-                    }
-                ]
-            },
-            "options": {
-                "responsive": True,
-                "interaction": {"mode": "index", "intersect": False},
-                "scales": {
-                    "yTemp": {
-                        "type": "linear",
-                        "position": "left",
-                        "title": {"display": True, "text": "気温 (℃)"}
-                    },
-                    "yPrecip": {
-                        "type": "linear",
-                        "position": "right",
-                        "beginAtZero": True,
-                        "grid": {"drawOnChartArea": False},
-                        "title": {"display": True, "text": "降水量 (mm)"}
-                    }
-                }
-            }
-        }
-        js_config = window.JSON.parse(json.dumps(config))
-        chart_instance = window.Chart.new(ctx, js_config)
-
-    def render_archive_links(date_str):
-        dt = datetime.strptime(date_str, "%Y-%m-%d")
-        yyyy = dt.strftime("%Y")
-        mm = dt.strftime("%m")
-        dd = dt.strftime("%d")
-
-        p_no = WAKAMATSU["prec_no"]
-        b_no = WAKAMATSU["block_no"]
-
-        links_html = ""
-
-        # 1. 気象庁公式「若松」1時間ごとの観測値（ピンポイント）
-        jma_hourly_url = f"https://www.data.jma.go.jp/stats/etrn/view/hourly_s1.php?prec_no={p_no}&block_no={b_no}&year={yyyy}&month={mm}&day={dd}&view="
-        links_html += f'<a class="archive-link jma" href="{jma_hourly_url}" target="_blank" rel="noopener">📊 気象庁公式（若松）：{yyyy}年{mm}月{dd}日の「1時間ごとの実測値」を見る</a>'
-
-        # 2. 気象庁公式「若松」日ごとの値（該当月一覧：積雪深や天気概況も確認可能）
-        jma_daily_url = f"https://www.data.jma.go.jp/stats/etrn/view/daily_s1.php?prec_no={p_no}&block_no={b_no}&year={yyyy}&month={mm}&day={dd}&view="
-        links_html += f'<a class="archive-link jma" href="{jma_daily_url}" target="_blank" rel="noopener">📅 気象庁公式（若松）：{yyyy}年{mm}月の「日ごとの実測値一覧（天気概況・最深積雪）」を見る</a>'
-
-        # 3. デジタル台風（NII）：1980年代〜現在の天気図アーカイブ
-        dt_weather_chart_url = f"http://agora.ex.nii.ac.jp/digital-typhoon/weather-chart/search.html.ja?year={yyyy}&month={mm}&day={dd}"
-        links_html += f'<a class="archive-link" href="{dt_weather_chart_url}" target="_blank" rel="noopener">🗺️ デジタル台風（NII）：{yyyy}年{mm}月{dd}日の天気図アーカイブを見る</a>'
-
-        # 4. デジタル台風（NII）：気象衛星「ひまわり(GMS)」雲画像
-        dt_sat_url = f"http://agora.ex.nii.ac.jp/digital-typhoon/goes/search.html.ja?year={yyyy}&month={mm}&day={dd}"
-        links_html += f'<a class="archive-link" href="{dt_sat_url}" target="_blank" rel="noopener">🛰️ デジタル台風（NII）：{yyyy}年{mm}月{dd}日の気象衛星「ひまわり」雲画像を見る</a>'
-
-        # 5. 2000年以降はNASA Worldview（東北・会津周辺にズームした座標指定）も追加
-        if dt.year >= 2000:
-            nasa_url = f"https://worldview.earthdata.nasa.gov/?v=135,34,145,41&t={date_str}-T03%3A00%3A00Z"
-            links_html += f'<a class="archive-link" href="{nasa_url}" target="_blank" rel="noopener">🌍 NASA Worldview：{date_str} の東北・会津周辺 衛星写真を見る</a>'
-            note = "※ 気象庁の「日ごとの実測値一覧」では、若松観測所の昼・夜の天気概況や最深積雪（cm）も確認できます。"
-        else:
-            note = "※ 1980〜1999年の衛星写真は「ひまわり(GMS)」アーカイブから、若松の正確な最深積雪・天気概況は気象庁公式リンクから確認できます。"
-
-        document.querySelector("#archive-links").innerHTML = links_html
-        document.querySelector("#archive-note").innerText = note
-        document.querySelector("#archive-area").style.display = "block"
-  </script>
-
-</body>
-</html>
+  <div class="station-badge">対象地点：若松（福島県会津若松市 / 観測所番号: 47570 / 北緯37.49° 東経139.91°）
